@@ -353,6 +353,16 @@ dat <- mods %>%
     "Protozoa"
   )))
 
+# write data 
+dat %>% write.csv(., file =
+                    paste0(
+                      output,
+                      "202611_Phenology/",
+                      "data_by_rbd.csv"),
+                  row.names = FALSE
+
+                  )
+
 # dat %>% 
 #   ggplot2::ggplot(.,
 #                   aes(
@@ -571,6 +581,7 @@ ggplot(dat, aes(forcats::fct_rev(taxon), yday, colour = river_basin_district)) +
 ## Prepare the data --------------------------------------------------------
 
 plot_dat <- dat %>%
+  dplyr::filter(river_basin_district != "Severn") %>% 
   filter(
     !is.na(year),
     !is.na(yday),
@@ -814,6 +825,192 @@ ggsave(plot = get_last_plot(),
        width = 18, height = 8, units = "in"
        )
 
+### fig 2 - linear formula ----
+# Fit a linear model for each RBD and taxon
+lm_labels <- plot_dat %>%
+  ## remove Severn
+  dplyr::filter(river_basin_district != "Severn") %>% 
+  dplyr::group_by(river_basin_district, taxon) %>%
+  dplyr::group_modify(~ {
+    
+    # Fit linear regression
+    mod <- stats::lm(yday ~ year, data = .x)
+    
+    # Extract model coefficients
+    intercept <- stats::coef(mod)[1]
+    slope <- stats::coef(mod)[2]
+    
+    # Extract model R-squared
+    r2 <- summary(mod)$r.squared
+    
+    # Extract p-value for the year coefficient
+    p <- summary(mod)$coefficients["year", "Pr(>|t|)"]
+    
+    # Create formatted equation label
+    tibble::tibble(
+      intercept = intercept,
+      slope = slope,
+      r2 = r2,
+      p = p,
+      label = sprintf(
+        "y = %.2fx %s %.2f\nR² = %.2f, p = %.3f",
+        slope,
+        ifelse(intercept < 0, "-", "+"),
+        abs(intercept),
+        r2,
+        p
+      )
+    )
+    
+  }) %>%
+  dplyr::ungroup()
+
+fig2_linear +
+  ggplot2::geom_text(
+    data = lm_labels,
+    ggplot2::aes(
+      x = Inf,
+      y = Inf,
+      label = label
+    ),
+    inherit.aes = FALSE,
+    hjust = 1.05,
+    vjust = 1.3,
+    size = 3,
+    colour = "black",
+    fontface = "bold"
+  )
+
+ggsave(plot = get_last_plot(),
+       filename = paste0(output,
+                         "202611_Phenology/",
+                         "phyto_peak_timing_trends_linear_by_rbd_with_formulaStats.png"),
+       width = 18, height = 8, units = "in"
+       )
+
+lm_labels <- lm_labels %>%
+  dplyr::mutate(
+    change_decade = slope * 10,
+    
+    label = sprintf(
+      "**%+.1f days/decade**<br>R² = %.2f, p = %.3f",
+      change_decade,
+      r2,
+      p
+    )
+  )
+
+fig2_linear +
+  ggtext::geom_richtext(
+    data = lm_labels,
+    ggplot2::aes(
+      x = Inf,
+      y = Inf,
+      label = label
+    ),
+    inherit.aes = FALSE,
+    hjust = 1.05,
+    vjust = 1.2,
+    size = 2.8,
+    label.colour = NA,
+    fill = "white",
+    alpha = 0.85
+  )
+
+ggsave(plot = get_last_plot(),
+       filename = paste0(output,
+                         "202611_Phenology/",
+                         "phyto_peak_timing_trends_linear_by_rbd_with_formula.png"),
+       width = 18, height = 8, units = "in"
+       )
+
+lm_labels <- lm_labels %>%
+  dplyr::mutate(
+    change_decade = slope * 10,
+    
+    # Identify statistically significant trends
+    significant = !is.na(p) & p < 0.05,
+    
+    # Create formatted labels
+    label = sprintf(
+      "**%+.1f days/decade**<br>R² = %.2f, p = %.3f",
+      change_decade,
+      r2,
+      p
+    )
+  )
+
+#### fig 2 significance ----
+fig2_linear +
+  ggtext::geom_richtext(
+    data = lm_labels,
+    ggplot2::aes(
+      x = Inf,
+      y = Inf,
+      label = label,
+      fill = significant
+    ),
+    inherit.aes = FALSE,
+    hjust = 1.05,
+    vjust = 1.2,
+    size = 2.8,
+    label.colour = NA,
+    alpha = 0.9,
+    show.legend = FALSE
+  ) +
+  ggplot2::scale_fill_manual(
+    values = c(
+      "TRUE" = "#FFE0B2",  # Pale orange: significant
+      "FALSE" = "#FFFFFF"  # White: non-significant
+    )
+  )
+
+ggsave(plot = get_last_plot(),
+       filename = paste0(output,
+                         "202611_Phenology/",
+                         "phyto_peak_timing_trends_linear_by_rbd_with_formulaSIG.png"),
+       width = 18, height = 8, units = "in"
+       )
+
+#### fig 2 sig 2
+(fig2_linear_sig <- fig2_linear +
+  
+  # Introduce a new fill scale for annotations
+  ggnewscale::new_scale_fill() +
+  
+  # Add model annotations
+  ggtext::geom_richtext(
+    data = lm_labels,
+    ggplot2::aes(
+      x = Inf,
+      y = Inf,
+      label = label,
+      fill = significant
+    ),
+    inherit.aes = FALSE,
+    hjust = 1.05,
+    vjust = 1.2,
+    size = 2.8,
+    label.colour = NA,
+    alpha = 0.9,
+    show.legend = FALSE
+  ) +
+  
+  # Specify annotation background colours
+  ggplot2::scale_fill_manual(
+    values = c(
+      "TRUE" = "#FFE0B2",
+      "FALSE" = "#FFFFFF"
+    )
+  ))
+
+ggsave(plot = get_last_plot(),
+       filename = paste0(output,
+                         "202611_Phenology/",
+                         "phyto_peak_timing_trends_linear_by_rbd_with_formulaSIG2.png"),
+       width = 18, height = 8, units = "in"
+       )
+
 ## fig 3 - Estimated change in peak timing ----
 # Fit a linear time trend to each taxon x RBD group -----------------------
 trend_estimates <- plot_dat %>%
@@ -923,5 +1120,62 @@ ggsave(plot = get_last_plot(),
        filename = paste0(output,
                          "202611_Phenology/",
                          "phyto_peak_timing_trends_per_decade_by_rbd.png"),
+       width = 18, height = 8, units = "in"
+       )
+
+# plot seasonality ----
+(dat %>% 
+   dplyr::filter(river_basin_district !="Severn") %>% droplevels() %>% 
+ ggplot2::ggplot(.,
+                 aes(
+                   x = year,
+                   y = season,
+                   colour = season
+                   )) +
+  geom_hline(yintercept = c(0.5,1.5,2.5,3.5,4.5),lty = 2,colour = "grey")+
+   # ggplot2::scale_x_continuous(
+   #   breaks = seq(
+   #     min(dat$year, na.rm = TRUE),
+   #     max(dat$year, na.rm = TRUE),
+   #     by = 1
+   #   )
+   # ) +
+   geom_jitter(show.legend = FALSE)+
+  # theme_bw(base_size = 10) +
+  # facet_wrap(river_basin_district~taxon)+
+  facet_grid(river_basin_district~taxon)+
+  theme(
+    plot.title = element_text(face=2),
+    plot.subtitle = element_text(face=2),
+    axis.text = element_text(face=2, size = 11),
+    # axis.title.y = element_text(face=2,size = 13),
+    axis.title.y = element_blank(),
+    axis.title.x = element_blank(),
+    panel.grid.minor = element_blank(),
+    strip.background = element_rect(fill = "grey99", colour = "black"),
+    strip.text.x = element_text(
+      face=2,
+      hjust = 0.5,
+      size = 13,
+    ),
+    strip.text.y = element_text(
+      angle = 90*3,
+      size = 8.5,
+      face = "bold"
+    ),
+    plot.title.position = "plot",
+    # Format vertical grid lines
+    panel.grid.major.x = ggplot2::element_line(
+      colour = "grey80",
+      linewidth = 0.4,
+      linetype = 3
+    ),
+    panel.grid.minor.x = ggplot2::element_blank(),
+  ))
+
+ggsave(plot = get_last_plot(),
+       filename = paste0(output,
+                         "202611_Phenology/",
+                         "phyto_peak_season_by_rbd.png"),
        width = 18, height = 8, units = "in"
        )
