@@ -646,9 +646,9 @@ tictoc::tic("load & format zoop data")
 df_zoop <- read.csv((paste0(zoopfol,"processedData/zoopsAll.csv"))) %>% 
   # dfzoop <- read.csv("data/zoopsAll.csv") %>% 
   mutate(Biosys_short = if_else(
-    is.na(BIOSYS.Code),
+    is.na(biosys_code),
     NA_character_,
-    substr(BIOSYS.Code, 1, nchar(BIOSYS.Code) - 1)
+    substr(biosys_code, 1, nchar(biosys_code) - 1)
   )
   ) %>% 
   janitor::clean_names()
@@ -1193,41 +1193,46 @@ df_all %>%
 
 sw_levels <- c(
   "Dorset / Hampshire",
+  "POOLE HARBOUR",
   "Weymouth Bay",
   "Portland Harbour",
   "Fleet Lagoon",
   "Lyme Bay East",
+  "AXE",
   "Lyme Bay West",
-  "Devon South",
-  "TEIGN",
   "EXE",
+  "TEIGN",
   "Tor Bay",
   "DART",
+  "Devon South",
   "Salcombe Harbour",
   "KINGSBRIDGE",
+  "AVON",
+  "ERME",
+  "YEALM",
   "PLYMOUTH TAMAR",
   "Plymouth Sound",
   "Plymouth Coast",
   "LOOE",
   "Fowey",  # placeholder if appears later
   "St Austell",
+  "Fal / Helford",
   "CARRICK ROADS INNER",
   "Carrick Roads Outer",
-  "Fal / Helford",
   "HELFORD",
+  "Cornwall South",
   "Penzance",
   "Lands End to Trevose Head",
-  "Cornwall South",
+  "HAYLE",
+  "GANNEL",
   "Cornwall North",
   "CAMEL",
   "Barnstaple Bay",
   "TAW / TORRIDGE",
-  "Bridgwater Bay",
-  "AXE",
-  "Bristol Channel Inner South",
   "Bristol Channel Outer South",
-  "AVON",
-  "POOLE HARBOUR"
+  "Bristol Channel Inner South",
+  "Bridgwater Bay",
+  "PARRETT"
   )
 
 df_all %>%
